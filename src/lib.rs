@@ -13,6 +13,8 @@ mod engine;
 mod grid;
 #[cfg(unix)]
 mod mcp;
+#[cfg(target_os = "linux")]
+mod omarchy;
 mod samples;
 mod store;
 mod swipe;
@@ -44,8 +46,13 @@ fn spec(init: fn() -> App) -> AppSpec<App> {
     }
 }
 
+#[cfg(any(test, not(target_os = "linux")))]
 fn build(init: fn() -> App) -> rune::App<App> {
-    let app = rune::App::new(spec(init))
+    build_spec(spec(init))
+}
+
+fn build_spec(spec: AppSpec<App>) -> rune::App<App> {
+    let app = rune::App::new(spec)
         .titlebar(Titlebar::new(ui::BAR_H))
         .on_popup_menu(|s: &mut App, request, _| s.menu = Some(request))
         .on_close(leave)
@@ -123,12 +130,17 @@ fn menus() -> Vec<MenuItem<App>> {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(start))]
 pub fn start() {
+    #[cfg(not(target_os = "linux"))]
     let app = build(App::launch);
+    #[cfg(target_os = "linux")]
+    let app = omarchy::build();
     #[cfg(not(target_arch = "wasm32"))]
     let app = {
         let handle = app.handle();
         app.on_ready(move |_| {
             sync::start(handle.clone());
+            #[cfg(target_os = "linux")]
+            omarchy::follow(handle.clone());
             #[cfg(unix)]
             {
                 mcp::listen(handle.clone());

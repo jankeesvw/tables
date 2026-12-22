@@ -508,6 +508,19 @@ fn recently_deleted_keeps_tables_to_recover_or_delete_for_good() {
     w.click("recently-deleted");
     w.trackpad("row-of-books", &[(-30.0, 0.0); 4], true);
     w.click("Delete-books");
+    #[cfg(target_os = "linux")]
+    {
+        // The window asks first, whether from the swipe or the row's menu.
+        w.rt.resolve_popup(Some("cancel")).unwrap();
+        w.frames(40);
+        assert_eq!(listed(&w), ["books"]);
+        w.click("table-books");
+        w.rt.resolve_popup(Some("purge")).unwrap();
+        w.frames(2);
+        assert_eq!(listed(&w), ["books"]);
+        w.rt.resolve_popup(Some("purge-now")).unwrap();
+        w.frames(2);
+    }
     assert!(w.rt.state.deleted.is_empty() && !w.rt.state.showing_deleted);
     assert!(w.rt.find("recently-deleted").is_none());
     assert!(w.rt.state.prefs.get::<String>("table.books").is_none());

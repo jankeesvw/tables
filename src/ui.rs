@@ -13,6 +13,8 @@ use crate::edit::Place;
 use crate::engine::tailwind::HUES;
 use crate::engine::{Calc, Cell, Format, HAlign, Pos, Tint, Value, date, value};
 use crate::grid;
+#[cfg(target_os = "linux")]
+use crate::omarchy::purge_asking;
 use crate::store::{self, Doc};
 use crate::swipe;
 use crate::theme::{PACE, Theme, font, icons, text_width, theme};
@@ -29,6 +31,8 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
     let dark = cx.system_dark();
     let t = theme(dark);
     let mut kit = Kit::neutral(dark);
+    #[cfg(target_os = "linux")]
+    crate::omarchy::dress(&mut kit);
     kit.c.bg_accent = t.accent;
     kit.metrics.menu = Some(MenuMetrics {
         padding: 4.0,
@@ -476,6 +480,7 @@ fn deleted_pick(s: &mut App, id: &str, picked: Option<&str>, tx: &mut Tx) {
 
 /// Deletes a deleted table for good once the person says so, as Notes asks. Where there is no
 /// native alert to ask with, as in tests and browsers, it deletes straight away.
+#[cfg(not(target_os = "linux"))]
 fn purge_asking(s: &mut App, id: &str, tx: &mut Tx) {
     #[cfg(not(target_arch = "wasm32"))]
     {

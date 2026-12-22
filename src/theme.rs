@@ -33,6 +33,10 @@ pub struct Theme {
 }
 
 pub fn theme(dark: bool) -> Theme {
+    #[cfg(target_os = "linux")]
+    if let Some(theme) = crate::omarchy::theme() {
+        return theme;
+    }
     let c = Color::srgb;
     if dark {
         Theme {
@@ -81,6 +85,10 @@ pub fn theme(dark: bool) -> Theme {
 
 impl Theme {
     pub fn fill(&self, t: Tint) -> Color {
+        #[cfg(target_os = "linux")]
+        if let Some(color) = crate::omarchy::fill(t) {
+            return color;
+        }
         if let Some(rgb) = t.fixed() {
             return Color::srgb(rgb);
         }
@@ -127,6 +135,10 @@ impl Theme {
     }
 
     pub fn ink(&self, t: Tint) -> Color {
+        #[cfg(target_os = "linux")]
+        if let Some(color) = crate::omarchy::ink(t) {
+            return color;
+        }
         if let Some(rgb) = t.fixed() {
             return Color::srgb(rgb);
         }
@@ -182,6 +194,10 @@ pub fn cell_font(bold: bool, italic: bool) -> TextStyle {
 
 /// Roughly how wide `s` draws in [`cell_font`]: enough to tell whether it fits its cell.
 pub fn text_width(s: &str, bold: bool) -> f32 {
+    #[cfg(target_os = "linux")]
+    if let Some(width) = crate::omarchy::text_width(s) {
+        return width;
+    }
     let em: f32 = s
         .chars()
         .map(|c| match c {
