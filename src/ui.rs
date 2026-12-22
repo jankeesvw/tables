@@ -17,7 +17,7 @@ use crate::grid;
 use crate::omarchy::purge_asking;
 use crate::store::{self, Doc};
 use crate::swipe;
-use crate::theme::{PACE, Theme, font, icons, text_width, theme};
+use crate::theme::{PACE, Theme, font, icons, theme};
 
 pub const BAR_H: f32 = 52.0;
 const SIDEBAR_W: f32 = 248.0;
@@ -751,7 +751,20 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
                 .on_press(command("sidebar")),
         );
     }
-    left = left.child(
+    // The title hugs the name, as Contacts does, so the empty toolbar beside it drags the window.
+    // A field fit to its text leaves no room for the caret after the last letter and scrolls
+    // the name aside to make some, so a hidden copy of the name, or of the placeholder when
+    // it's empty, one caret wider, sets the width instead.
+    let shown_title = if app.title.text.is_empty() { "Untitled" } else { app.title.text.as_str() };
+    let title_width = text(shown_title)
+        .font(font(15.0, 600.0))
+        .truncate()
+        .color(Color::TRANSPARENT)
+        .pl(6.0)
+        .pr(6.0 + 2.0)
+        .h(0.0)
+        .a11y_hidden();
+    left = left.child(col().min_w(0.0).max_w(320.0).child(title_width).child(
         text_input(&app.title, font(15.0, 600.0))
             .key("title")
             .label("Table name")
@@ -765,14 +778,17 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
             .px(6.0)
             .radius(6.0)
             .hover(t.hover)
-            // Hugs the name, as Contacts does, so the empty toolbar beside it drags the window.
-            // An empty name hugs its placeholder, which the field doesn't measure itself.
-            .min_w(if app.title.text.is_empty() {
-                text_width("Untitled", true) * 15.0 / 13.0 + 12.0
-            } else {
-                0.0
+            .w_full()
+            // The click that starts a rename selects the whole name, as in Finder and Pages, so
+            // typing replaces it; once editing, clicks place the caret.
+            .select_all_on_focus(true)
+            .on_input_press(|s: &mut App, _, tx| {
+                if s.title.focused {
+                    return false;
+                }
+                tx.focus("title", false);
+                true
             })
-            .max_w(320.0)
             .on_edit(|s: &mut App| &mut s.title)
             .on_submit(|s: &mut App, tx| {
                 s.rename(tx);
@@ -783,7 +799,7 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
                     s.rename(tx);
                 }
             }),
-    );
+    ));
 
     let format_name = match app.shown_format() {
         Format::Auto => "Automatic",
