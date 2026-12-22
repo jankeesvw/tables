@@ -1,0 +1,2 @@
+# The fork has its own README. Needs `git config merge.ours.driver true`.
+README.md merge=ours
