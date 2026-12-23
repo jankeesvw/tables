@@ -20,9 +20,15 @@ Escape or the down arrow in the search goes to the list. "Go to List of Tables" 
 | `g` / `G` | First and last |
 | `Enter` or `o` | Open the table |
 | `/` | Search |
-| `Esc` | Clear the search, then go back to the cells |
+| `Esc` | Clear the search, then go back to the cells, except in vim mode |
 | `Ctrl-K` | Commands for the table under the cursor |
 | `?` | All keyboard shortcuts |
+
+## Vim Mode
+
+Turn on Vim Mode from Ctrl-K or the ⋯ menu to use vim's keys in the cells too. A cell is a character to them, and a row is a line: `h` `j` `k` `l`, `0` `$` `gg` `G`, `w` `b`, counts, `v` and `V`, `d` `y` `c` with a motion, `p` and `u`. Typing waits until a cell is opened with Enter, `i`, `a`, `I`, `A`, `o` or `O`, and Escape keeps what was typed. Once there is nothing left to cancel, Escape goes to the list of tables.
+
+`.` repeats the last change where the cursor is now, commands from Ctrl-K included. Without vim mode, Ctrl-K has it as Repeat Last Change. Ctrl-D, Ctrl-U and Ctrl-R do what they do in vim. Press `?` for the whole list.
 
 ## In the Code
 

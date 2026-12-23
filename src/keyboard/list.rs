@@ -96,7 +96,8 @@ impl App {
             }
             (_, "?") => return self.command("shortcuts", tx),
             (Key::Escape, _) => {
-                if self.search.text.is_empty() {
+                // Vim's Escape came here from the cells, so it doesn't go back.
+                if self.search.text.is_empty() && !self.keyboard.vim.on {
                     tx.blur();
                 }
                 self.search.clear();

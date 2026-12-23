@@ -45,6 +45,7 @@ impl App {
     pub fn begin_edit(&mut self, place: Place, typed: Option<&str>, tx: &mut Tx) {
         let pos = self.sel().active;
         self.popover = None;
+        self.note_open();
         let text = typed.unwrap_or_else(|| self.sheet().input(pos)).to_string();
         let end = text.len();
         self.input = TextEdit::new(text);
@@ -67,6 +68,7 @@ impl App {
     pub fn commit(&mut self, tx: &mut Tx) {
         let Some(e) = self.editing.take() else { return };
         let text = tidy(&self.input.text);
+        self.note_edit(e.pos, &text);
         if text != self.sheet().input(e.pos) {
             self.change(tx, |s| s.enter(e.pos, &text));
         }
@@ -190,6 +192,7 @@ impl App {
         let pick = e.pick.min(options.len().saturating_sub(1));
         let arrow = grid::arrow(&ev.key);
         match &ev.key {
+            Key::Escape if self.keyboard.vim.on => self.commit(tx),
             Key::Escape => self.cancel_edit(tx),
             Key::Enter | Key::Tab if !options.is_empty() && !ev.mods.shift => {
                 self.complete(options[pick], tx)
