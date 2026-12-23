@@ -11,6 +11,7 @@ mod connect;
 mod edit;
 mod engine;
 mod grid;
+mod keyboard;
 #[cfg(unix)]
 mod mcp;
 #[cfg(target_os = "linux")]
@@ -141,6 +142,8 @@ pub fn start() {
             sync::start(handle.clone());
             #[cfg(target_os = "linux")]
             omarchy::follow(handle.clone());
+            #[cfg(target_os = "linux")]
+            keyboard::send::start(handle.clone());
             #[cfg(unix)]
             {
                 mcp::listen(handle.clone());

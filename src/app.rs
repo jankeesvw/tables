@@ -67,6 +67,7 @@ pub struct App {
     pub search: TextEdit,
     pub sidebar: bool,
     pub popover: Option<Popover>,
+    pub keyboard: crate::keyboard::Keyboard,
     /// Whether the colour popover also shows Tailwind's colours.
     pub more_colors: bool,
     /// The one of those under the pointer.
@@ -145,6 +146,7 @@ impl App {
             search: TextEdit::new(""),
             sidebar: true,
             popover: None,
+            keyboard: Default::default(),
             more_colors: false,
             over_color: None,
             menu: None,

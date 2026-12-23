@@ -68,6 +68,9 @@ impl App {
     /// Keys no text field took.
     pub fn key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         self.swipe.close();
+        if let Some(done) = self.keyboard_key(ev, tx) {
+            return done;
+        }
         let (shift, cmd) = (ev.mods.shift, ev.mods.cmd);
         if let Key::Command(c) = &ev.key {
             let id = match (c, shift) {
@@ -124,6 +127,9 @@ impl App {
 
     /// Runs a named command. Menus, keys and the toolbar all come here.
     pub fn command(&mut self, id: &str, tx: &mut Tx) -> bool {
+        if let Some(done) = self.keyboard_command(id, tx) {
+            return done;
+        }
         self.popover = None;
         // These leave a cell being edited as it is.
         match id {
@@ -471,7 +477,7 @@ impl App {
     }
 
     /// The table as shown, for other spreadsheets.
-    fn csv(&self) -> String {
+    pub fn csv(&self) -> String {
         let (cols, rows) = self.sheet().used();
         let row = |r| {
             (0..cols)
