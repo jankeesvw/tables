@@ -12,7 +12,7 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rune::{AppHandle, Color, Cx, El, PopupItem, PopupMenu, Tx};
+use rune::{AppHandle, Color, Cx, El, PopupEntry, PopupItem, PopupMenu, Tx};
 use rune_kit::{Kit, PaletteSeed};
 use toml_edit::DocumentMut;
 
@@ -140,6 +140,20 @@ pub fn purge_asking(_: &mut App, id: &str, tx: &mut Tx) {
         Some("purge-now") => s.purge(&id, tx),
         _ => s.swipe.close(),
     });
+}
+
+/// Where tables are when they are in no shared folder, which a Mac calls "On My Mac".
+pub const HERE: &str = "On My Computer";
+
+/// Names this computer, not a Mac, in the menu of where tables are kept.
+pub fn name_here(menu: &mut PopupMenu) {
+    for entry in &mut menu.entries {
+        if let PopupEntry::Item(item) = entry
+            && item.id == "local"
+        {
+            item.title = HERE.into();
+        }
+    }
 }
 
 /// The desktop's look as it is now, or `None` off Omarchy.
@@ -440,6 +454,19 @@ green = "#4fe88f"
         assert_eq!(crate::keyboard::send::page(&app), plain);
         // The window keeps its theme.
         assert_eq!(theme().unwrap().text, t.text);
+    }
+
+    #[test]
+    fn tables_kept_here_are_on_this_computer_not_a_mac() {
+        let app = App::with(rune::prefs::Prefs::memory());
+        assert_eq!(app.place(), HERE);
+        let local = (app.place_menu().entries.into_iter()).find_map(|e| match e {
+            PopupEntry::Item(item) if item.id == "local" => Some(item),
+            _ => None,
+        });
+        let local = local.unwrap();
+        assert!(local.checked);
+        assert_eq!(local.title, HERE);
     }
 
     #[test]

@@ -122,7 +122,12 @@ fn button(t: &Theme, key: &str, label: &str) -> El {
 fn icon_button(t: &Theme, key: &str, label: &str, glyph: &'static Icon, on: bool) -> El {
     let b =
         button(t, key, label).child(icon(glyph, 18.0).color(if on { t.accent } else { t.muted }));
-    if on { b.fill(t.accent.alpha(0.13)) } else { b }
+    if on { b.fill(on_fill(t)) } else { b }
+}
+
+/// The fill of a button that is on, in the toolbar and the sidebar's footer.
+fn on_fill(t: &Theme) -> Color {
+    t.accent.alpha(0.13)
 }
 
 fn command(id: &'static str) -> impl Fn(&mut App, &mut Tx) {
@@ -248,7 +253,7 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
         list.children(rows)
     };
 
-    let mut bottom = row().mx(LIST_PAD).mb(8.0).gap(2.0).items_center();
+    let mut bottom = row().mx(LIST_PAD).gap(4.0).items_center();
     #[cfg(not(target_arch = "wasm32"))]
     {
         bottom = bottom.child(storage(app, t).grow(1.0).min_w(0.0));
@@ -273,7 +278,7 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
         .help("Recently Deleted")
         .on_press(command("deleted"));
         if on {
-            deleted = deleted.checked(true).fill(selected_fill(t));
+            deleted = deleted.checked(true).fill(on_fill(t));
         }
         bottom = bottom.child(deleted);
     }
@@ -285,7 +290,13 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
     ];
     #[cfg(not(unix))]
     let footer = [Some(bottom)];
-    let footer = footer.into_iter().flatten();
+    // Spaced so one button's hover never touches the next, and clear of the window's round corner.
+    let footer = col()
+        .w_full()
+        .pt(4.0)
+        .pb(10.0)
+        .gap(4.0)
+        .children(footer.into_iter().flatten());
     row()
         .key("sidebar")
         .w(SIDEBAR_W)
@@ -300,7 +311,7 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
                 .child(search)
                 .children(app.showing_deleted.then(|| deleted_head(t)))
                 .child(list.scroll_bar(kit))
-                .children(footer),
+                .child(footer),
         )
         .child(el().w(hair).h_full().fill(t.edge))
 }
@@ -318,11 +329,11 @@ fn footer_button(
         .role("button")
         .label(label.to_string())
         .focusable(true)
-        .h(28.0)
-        .px(8.0)
-        .gap(7.0)
+        .h(30.0)
+        .px(10.0)
+        .gap(6.0)
         .items_center()
-        .radius(6.0)
+        .radius(8.0)
         .hover(t.hover)
         .child(icon(glyph, 15.0).color(ink))
         .child(text(shown).font(font(12.0, 400.0)).color(ink))
@@ -770,13 +781,30 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
         .pr(6.0 + 2.0)
         .h(0.0)
         .a11y_hidden();
-    left = left.child(col().min_w(0.0).max_w(320.0).child(title_width).child(
+    // When the tools need the room, the name gives way to them, as a Mac window's title does:
+    // out of editing, a copy cut short with "…" covers the field, whose own text can only clip.
+    let editing = app.title.focused;
+    let ink = |c: Color| if editing { c } else { Color::TRANSPARENT };
+    let cut_title = (!editing).then(|| {
+        text(shown_title)
+            .font(font(15.0, 600.0))
+            .truncate()
+            .color(if app.title.text.is_empty() { t.faint } else { t.text })
+            .align_y(Align::Center)
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h(28.0)
+            .px(6.0)
+            .inert()
+            .a11y_hidden()
+    });
+    left = left.child(col().shrink().min_w(0.0).max_w(320.0).child(title_width).child(
         text_input(&app.title, font(15.0, 600.0))
             .key("title")
             .label("Table name")
-            .placeholder("Untitled", t.faint)
+            .placeholder("Untitled", ink(t.faint))
             .single_line()
-            .color(t.text)
+            .color(ink(t.text))
             .caret(t.accent, t.accent.alpha(0.25))
             .align_y(Align::Center)
             .no_focus_ring()
@@ -805,7 +833,7 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
                     s.rename(tx);
                 }
             }),
-    ));
+    ).children(cut_title));
 
     let format_name = match app.shown_format() {
         Format::Auto => "Automatic",
@@ -847,6 +875,7 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
         .w_full()
         .h(BAR_H)
         .items_center()
+        .gap(12.0)
         .pl(if lights > 0.0 { lights + 8.0 } else { 12.0 })
         .pr(12.0)
         .window_drag()

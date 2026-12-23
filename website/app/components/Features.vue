@@ -100,7 +100,7 @@ const tints = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purp
       </div>
       <div class="picture" aria-hidden="true">
         <div class="menu places">
-          <span>On This Mac Only</span>
+          <span>On My Mac</span>
           <hr>
           <span class="checked">iCloud Drive</span>
           <span>Dropbox</span>
