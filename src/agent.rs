@@ -31,8 +31,9 @@ pub fn instructions() -> String {
          and the person can undo each call with Command-Z. Cells are named as in Excel: B2, A1:C9, \
          A:A. Use formulas for anything computed, so the table stays live. Right after \
          create_table, call open_table, so the person watches it take shape. The title already \
-         shows above the cells, so leave it out of them. There are no charts, merged cells, or formulas \
-         that read other tables. Functions: {}.",
+         shows above the cells, so leave it out of them. =SPARK(B2:M2) draws a small trend line \
+         inside its cell; there are no other charts, merged cells, or formulas that read other \
+         tables. Functions: {}.",
         names.join(", ")
     )
 }

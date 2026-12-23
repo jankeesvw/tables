@@ -4,7 +4,8 @@
 //! and the selection one box, however large the sheet.
 
 use rune::{
-    Align, Color, Cursor, Drag, El, Key, Phase, PointerPress, Spring, Tx, col, el, text, text_input,
+    Align, Color, Cursor, Drag, El, Key, Phase, PointerPress, Shape, Spring, Tx, canvas, col, el,
+    text, text_input,
 };
 use rune_kit::{Kit, ScrollBar};
 
@@ -489,6 +490,19 @@ fn cell_text(app: &App, t: &Theme, p: Pos, x: f32, y: f32, w: f32) -> El {
     let style = sheet.style(p);
     let computed = app.calc.values().get(&p);
     let value = computed.map_or(&Value::Empty, |c| &c.value);
+    if let Value::Spark(ns) = value {
+        let ink = match (style.color, style.fill) {
+            (Some(tint), _) => t.ink(tint),
+            (None, Some(_)) => t.text_on(style.fill),
+            (None, None) => t.accent,
+        };
+        return canvas(spark(ns, w, ink))
+            .key(p.to_string())
+            .label(app.calc.display(sheet, p))
+            .absolute(x, y)
+            .size(w, ROW_H)
+            .inert();
+    }
     let mut shown = app.calc.display(sheet, p);
     let align = style.align.unwrap_or(match value {
         Value::Num(_) => HAlign::Right,
@@ -551,6 +565,23 @@ fn cell_text(app: &App, t: &Theme, p: Pos, x: f32, y: f32, w: f32) -> El {
         .size(w, ROW_H)
         .px(PAD);
     e.inert()
+}
+
+/// A line through `ns` across a cell `w` wide, flat when there is only one.
+fn spark(ns: &[f64], w: f32, ink: Color) -> Shape {
+    const MARGIN: f32 = 6.0;
+    let (left, right) = (PAD, (w - PAD).max(PAD));
+    let step = (right - left) / (ns.len().max(2) - 1) as f32;
+    let mut points: Vec<[f32; 2]> = (value::heights(ns).into_iter().enumerate())
+        .map(|(i, h)| {
+            let y = MARGIN + (ROW_H - 2.0 * MARGIN) * (1.0 - h as f32);
+            [left + step * i as f32, y]
+        })
+        .collect();
+    if let [[_, y]] = points[..] {
+        points.push([right, y]);
+    }
+    Shape::new().stroke(points, 1.5, ink)
 }
 
 /// A number too wide for its column, with fewer decimals until it fits, or `###`.
