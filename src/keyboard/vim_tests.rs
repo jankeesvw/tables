@@ -428,3 +428,50 @@ fn commands_take_in_whole_rows_and_columns() {
     run(&mut w, "lisbon");
     assert_eq!(titles(&w).1, "Lisbon in April");
 }
+
+#[test]
+fn deleting_to_the_end_past_what_is_filled_takes_nothing() {
+    let mut w = vim();
+    go(&mut w, "$ld$");
+    assert_eq!((w.selected().as_str(), w.input("D1")), ("E1", "d"));
+    go(&mut w, "0ld$");
+    assert_eq!((w.input("A1"), w.input("B1"), w.input("D1")), ("a", "", ""));
+}
+
+#[test]
+fn a_put_from_an_empty_clipboard_leaves_the_next_paste_alone() {
+    for menu in [false, true] {
+        let mut w = vim();
+        go(&mut w, "yy");
+        let text = w.rt.state.clip.as_ref().unwrap().text.clone();
+        w.rt.use_clipboard(&rune::clipboard::memory());
+        go(&mut w, "p");
+        assert_eq!(w.input("A2"), "1");
+        w.rt.update(|_, tx| tx.copy(text));
+        w.frames(1);
+        go(&mut w, "");
+        if menu {
+            w.rt.update(|app, tx| {
+                app.command("paste", tx);
+            });
+        } else {
+            w.cmd('v');
+        }
+        w.frames(3);
+        // Over the first row, with none added.
+        assert_eq!((w.input("A1"), w.input("A2")), ("a", "1"), "{menu}");
+        assert_eq!(w.input("A3"), "=A2+1");
+    }
+}
+
+#[test]
+fn a_table_named_like_a_cell_opens_before_the_cell() {
+    let mut w = Window::blank();
+    w.cmd('l');
+    w.keys("Q4\n");
+    w.click("new");
+    run(&mut w, "q4");
+    assert_eq!(titles(&w).1, "Q4");
+    run(&mut w, "q5");
+    assert_eq!(w.selected(), "Q5");
+}

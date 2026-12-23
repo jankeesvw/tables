@@ -59,7 +59,10 @@ impl Commands {
         let found = (found.into_iter())
             .filter(|(rank, _)| *rank < SCATTERED || *rank == best)
             .map(|(_, e)| e.clone());
-        named.into_iter().chain(found).collect()
+        // A table called "Q4" is meant before the cell.
+        let (exact, rest): (Vec<_>, Vec<_>) =
+            found.partition(|e| named.is_some() && e.title.to_lowercase() == query);
+        exact.into_iter().chain(named).chain(rest).collect()
     }
 }
 

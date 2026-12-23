@@ -77,6 +77,11 @@ impl Vim {
         (self.rows, self.unmarked) = (false, false);
     }
 
+    /// Whatever is pasted next isn't for an earlier `p`, which an empty clipboard never answers.
+    pub fn drop_put(&mut self) {
+        self.put = None;
+    }
+
     fn waiting(&self) -> bool {
         self.count.is_some() || self.operator.is_some() || self.g
     }
@@ -205,7 +210,6 @@ impl App {
         if !self.keyboard.vim.on || self.popover.is_some() {
             return false;
         }
-        self.keyboard.vim.put = None;
         self.keyboard.vim.mode = self.vim_mode();
         let mods = ev.mods;
         let key = match &ev.key {
@@ -523,7 +527,8 @@ impl App {
                 Pos::new(0, at.row.min(to.row)),
                 Pos::new(last, at.row.max(to.row)),
             ),
-            Reach::Through => Rect::new(at, Pos::new(to.col, at.row)),
+            // Past the last filled cell there is nothing to go through.
+            Reach::Through => Rect::new(at, Pos::new(to.col.max(at.col), at.row)),
             // The next word may be rows away. This stops with the row, as vim does.
             Reach::Before if to.row != at.row && forward => {
                 Rect::new(at, Pos::new(self.row_ends(at.row).1.max(at.col), at.row))

@@ -53,6 +53,7 @@ fn lines<T: std::fmt::Display + PartialEq>(what: &str, a: T, b: T) -> String {
 impl App {
     /// Keys no text field took, before the app has them. `None` leaves one to the app.
     pub fn keyboard_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> Option<bool> {
+        self.keyboard.vim.drop_put();
         if self.keyboard.commands.is_some() {
             match ev.key {
                 Key::Escape | Key::Command('k') => self.close_commands(tx),
@@ -104,6 +105,10 @@ impl App {
             }
             "copy" | "cut" => {
                 self.keyboard.vim.copied();
+                return None;
+            }
+            "paste" => {
+                self.keyboard.vim.drop_put();
                 return None;
             }
             "vim" => {
