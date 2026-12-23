@@ -17,7 +17,7 @@ use crate::swipe::Swipe;
 pub const APP_ID: &str = "app.tables";
 /// Seconds of quiet after an edit before it's written.
 const SAVE_AFTER: f64 = 0.4;
-const UNDO_LIMIT: usize = 200;
+pub const UNDO_LIMIT: usize = 200;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Popover {
@@ -146,7 +146,7 @@ impl App {
             search: TextEdit::new(""),
             sidebar: true,
             popover: None,
-            keyboard: Default::default(),
+            keyboard: crate::keyboard::Keyboard::load(&prefs),
             more_colors: false,
             over_color: None,
             menu: None,

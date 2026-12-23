@@ -287,6 +287,7 @@ impl App {
                 st.color = tint
             }
         });
+        self.note_tint(fill, tint);
         self.popover = None;
     }
 
@@ -402,6 +403,9 @@ impl App {
     }
 
     pub fn paste(&mut self, text: &str, tx: &mut Tx) {
+        if self.vim_put(text, tx) {
+            return;
+        }
         self.commit(tx);
         let at = self.sel().rect();
         // Line endings may come back changed from the system clipboard.
@@ -612,6 +616,7 @@ pub fn cell_menu(app: &App) -> PopupMenu {
             ("", ""),
             ("clear", "Clear Contents"),
             ("clear-style", "Clear Formatting"),
+            ("fit-cols", "Fit to Contents"),
             ("delete-rows", &rows),
             ("delete-cols", &cols),
         ],
@@ -649,6 +654,7 @@ pub fn total_menu() -> PopupMenu {
 pub fn more_menu(app: &App) -> PopupMenu {
     let m = PopupMenu::new()
         .item(PopupItem::new("header", "Keep First Row in View").checked(app.sheet().header))
+        .item(PopupItem::new("vim", "Vim Mode").checked(app.keyboard.vim.on))
         .separator();
     let m = add_sorts(m, app).separator();
     #[cfg(not(target_arch = "wasm32"))]

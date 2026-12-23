@@ -20,7 +20,7 @@ pub const ROW_H: f32 = 26.0;
 pub const HEAD_H: f32 = 24.0;
 /// The strip of row numbers.
 pub const GUTTER: f32 = 44.0;
-const PAD: f32 = 7.0;
+pub const PAD: f32 = 7.0;
 pub const SCROLLER: &str = "grid-scroll";
 /// Rows and columns drawn past each edge, so a small scroll rebuilds nothing.
 const SPARE: u32 = 6;
@@ -314,6 +314,7 @@ fn resize(app: &mut App, d: &mut Drag, tx: &mut Tx, col: u32) {
         Phase::Down if d.clicks == 2 => {
             let w = fitted_width(app, col);
             app.change(tx, |s| s.set_width(col, w));
+            app.note_fit(col);
         }
         Phase::Down => {
             app.hold = Some(Hold::Resize {
@@ -342,7 +343,7 @@ fn resize(app: &mut App, d: &mut Drag, tx: &mut Tx, col: u32) {
     }
 }
 
-fn fitted_width(app: &App, col: u32) -> f32 {
+pub fn fitted_width(app: &App, col: u32) -> f32 {
     let sheet = app.sheet();
     let all = Rect::new(Pos::new(col, 0), Pos::new(col, sheet.rows()));
     let widest = sheet
@@ -585,7 +586,7 @@ fn spark(ns: &[f64], w: f32, ink: Color) -> Shape {
 }
 
 /// A number too wide for its column, with fewer decimals until it fits, or `###`.
-fn squeeze(n: f64, format: Format, decimals: Option<u8>, room: f32, bold: bool) -> String {
+pub fn squeeze(n: f64, format: Format, decimals: Option<u8>, room: f32, bold: bool) -> String {
     if format == Format::Auto && decimals.is_none() {
         for digits in (1..10).rev() {
             let s = value::general(n, digits);
@@ -618,6 +619,7 @@ fn marks(app: &App, t: &Theme, layer: Layer) -> Vec<El> {
     let r = sel.rect();
     if let Some(c) = &app.clip
         && c.doc == app.doc().id
+        && !app.keyboard.vim.unmarked
         && meets(layer, c.rect)
     {
         out.push(

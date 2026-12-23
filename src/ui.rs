@@ -992,7 +992,8 @@ fn formula_bar(app: &App, t: &Theme, hair: f32) -> El {
                 .truncate(),
         )
         .child(el().w(hair).h(16.0).fill(t.edge))
-        .child(input.grow(1.0).min_w(0.0).h_full().px(10.0));
+        .child(input.grow(1.0).min_w(0.0).h_full().px(10.0))
+        .children(keyboard::panels::vim_status(app, t));
     if let Some(e) = error {
         bar = bar.child(
             text(e)

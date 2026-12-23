@@ -2,6 +2,9 @@
 
 use super::*;
 
+#[path = "vim_tests.rs"]
+mod vim;
+
 /// Names of the tables in the list, and of the one on screen.
 fn titles(w: &Window) -> (Vec<String>, String) {
     let all = w.rt.state.listed().map(|d| d.title.clone()).collect();

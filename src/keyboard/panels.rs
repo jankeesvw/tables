@@ -27,12 +27,24 @@ pub fn view(app: &App, t: &Theme, height: f32) -> Vec<El> {
         .w_full()
         .h_full()
         .on_press(|s: &mut App| s.keyboard.shortcuts = false);
-    vec![scrim, shortcuts(t, room)]
+    vec![scrim, shortcuts(app, t, room)]
+}
+
+/// Vim's mode and the keys waiting for more, for the end of the formula bar.
+pub fn vim_status(app: &App, t: &Theme) -> Option<El> {
+    Some(
+        text(app.vim_status()?)
+            .key("vim")
+            .role("status")
+            .font(font(11.0, 600.0))
+            .color(t.muted)
+            .pr(14.0),
+    )
 }
 
 /// The keys there are, by where they work.
-fn shortcuts(t: &Theme, room: f32) -> El {
-    let columns = commands::shortcuts().map(|sections| {
+fn shortcuts(app: &App, t: &Theme, room: f32) -> El {
+    let columns = commands::shortcuts(app.keyboard.vim.on).map(|sections| {
         let mut column = col().grow(1.0).flex_basis(0.0).min_w(0.0);
         for (i, (heading, keys)) in sections.into_iter().enumerate() {
             column = column.child(
@@ -100,6 +112,7 @@ fn command_list(app: &App, t: &Theme, c: &Commands, room: f32) -> [El; 2] {
         "" => "Untitled",
         title => title,
     };
+    let prompt = (c.only.clone()).unwrap_or_else(|| format!("What to do with {name}"));
     let found = c.found();
     let searching = !c.query.text.trim().is_empty();
     let mut rows = Vec::new();
@@ -145,7 +158,7 @@ fn command_list(app: &App, t: &Theme, c: &Commands, room: f32) -> [El; 2] {
         if searching {
             line = line.child(text(e.section).font(font(12.0, 400.0)).color(sub));
         }
-        if let Some(keys) = commands::shortcut(&e.id) {
+        if let Some(keys) = commands::shortcut(&e.id, app.keyboard.vim.on) {
             line = line.child(text(keys).font(font(12.0, 400.0)).color(sub));
         }
         if e.on {
@@ -178,7 +191,7 @@ fn command_list(app: &App, t: &Theme, c: &Commands, room: f32) -> [El; 2] {
             text_input(&c.query, font(14.0, 400.0))
                 .key(commands::INPUT)
                 .label("Search commands")
-                .placeholder(format!("What to do with {name}"), t.muted)
+                .placeholder(prompt, t.muted)
                 .single_line()
                 .color(t.text)
                 .caret(t.accent, t.accent.alpha(0.25))
