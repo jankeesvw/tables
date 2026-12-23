@@ -209,11 +209,18 @@ fn reloads(dir: &Path, mut changed: impl FnMut()) -> io::Result<()> {
 
 /// The colours Tables comes with and its inks for [`Tint::ALL`], whatever it is drawn in now.
 fn plain(dark: bool) -> (Theme, [Color; Tint::ALL.len()]) {
+    plainly(|| {
+        let plain = crate::theme::theme(dark);
+        (plain, Tint::ALL.map(|tint| plain.ink(tint)))
+    })
+}
+
+/// Does something in the colours Tables comes with, such as drawing on paper.
+pub fn plainly<T>(f: impl FnOnce() -> T) -> T {
     let worn = LOOK.take();
-    let plain = crate::theme::theme(dark);
-    let inks = Tint::ALL.map(|tint| plain.ink(tint));
+    let done = f();
     LOOK.set(worn);
-    (plain, inks)
+    done
 }
 
 /// Lays the theme's colours over the ones Tables comes with.
@@ -422,6 +429,17 @@ green = "#4fe88f"
             assert_eq!(t.fill(sky).hex(), "#00bcffff");
             assert_eq!(t.ink(Tint::White).hex(), "#ffffffff");
         }
+    }
+
+    #[test]
+    fn a_dark_theme_still_prints_dark_text_on_white() {
+        let app = App::with(rune::prefs::Prefs::memory());
+        let plain = crate::keyboard::send::page(&app);
+        assert!(plain.contains("color:#1d1d1f"));
+        let t = wear(NIGHT);
+        assert_eq!(crate::keyboard::send::page(&app), plain);
+        // The window keeps its theme.
+        assert_eq!(theme().unwrap().text, t.text);
     }
 
     #[test]

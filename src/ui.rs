@@ -13,6 +13,7 @@ use crate::edit::Place;
 use crate::engine::tailwind::HUES;
 use crate::engine::{Calc, Cell, Format, HAlign, Pos, Tint, Value, date, value};
 use crate::grid;
+use crate::keyboard;
 #[cfg(target_os = "linux")]
 use crate::omarchy::purge_asking;
 use crate::store::{self, Doc};
@@ -86,6 +87,7 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
             root = root.child(tailwind(app, &t, p));
         }
     }
+    root = root.children(keyboard::panels::view(app, &t, cx.window_size().1));
     if let Some(req) = &app.menu {
         let mut layer = Vec::new();
         Menu::from_popup_menu(
@@ -107,6 +109,7 @@ fn button(t: &Theme, key: &str, label: &str) -> El {
         .role("button")
         .label(label.to_string())
         .help(label.to_string())
+        .help_keys(keyboard::commands::tip(key))
         .focusable(true)
         .h(28.0)
         .min_w(28.0)
@@ -185,6 +188,7 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
                 .grow(1.0)
                 .h_full()
                 .on_edit(|s: &mut App| &mut s.search)
+                .on_input_key(App::search_key)
                 .on_submit(|s: &mut App, tx| {
                     let first = s.listed().next().map(|d| d.id.clone());
                     if let Some(id) = first {
@@ -221,6 +225,7 @@ fn sidebar(app: &App, t: &Theme, kit: &Kit, hair: f32, lights: f32) -> El {
     };
     let mut list = col()
         .key("list")
+        .on_key(App::list_key)
         .w_full()
         .grow(1.0)
         .min_h(0.0)
@@ -412,6 +417,7 @@ fn entry(app: &App, t: &Theme, d: &Doc, open: bool, today: f64) -> El {
         .role("button")
         .label(format!("{title}, {preview}"))
         .focusable(true)
+        .focus_ring(2.0, -2.0, t.accent)
         .w_full()
         .px(10.0)
         .py(8.0)
@@ -463,14 +469,14 @@ fn entry(app: &App, t: &Theme, d: &Doc, open: bool, today: f64) -> El {
 }
 
 /// What can be done to a deleted table, from its menu or its swipe.
-fn deleted_menu() -> PopupMenu {
+pub fn deleted_menu() -> PopupMenu {
     PopupMenu::new()
         .item(PopupItem::new("recover", "Recover"))
         .separator()
         .item(PopupItem::new("purge", "Delete Permanently").destructive(true))
 }
 
-fn deleted_pick(s: &mut App, id: &str, picked: Option<&str>, tx: &mut Tx) {
+pub fn deleted_pick(s: &mut App, id: &str, picked: Option<&str>, tx: &mut Tx) {
     match picked {
         Some("recover") => s.restore(id, tx),
         Some("purge") => purge_asking(s, id, tx),
@@ -1006,7 +1012,7 @@ fn formula_bar(app: &App, t: &Theme, hair: f32) -> El {
 
 // Floating over the window
 
-fn panel(t: &Theme) -> El {
+pub fn panel(t: &Theme) -> El {
     el().fill(t.panel)
         .radius(10.0)
         .border(

@@ -32,7 +32,7 @@ On a Mac, use [the original](https://github.com/taylorotwell/tables) instead.
 
 ## On Omarchy
 
-Tables uses the current theme, the system font and the corners of your windows. An open window changes along when you switch themes, and a new font shows after a restart. Shortcuts use Ctrl instead of Command.
+Tables uses the current theme, the system font and the corners of your windows. An open window changes along when you switch themes, and a new font shows after a restart. Shortcuts use Ctrl instead of Command. Ctrl-K lists every command, and [the keyboard guide](docs/keyboard.md) has the rest.
 
 ## Connecting Your Agents
 

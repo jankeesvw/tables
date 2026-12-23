@@ -7,6 +7,9 @@ use crate::app::App;
 use crate::engine::Pos;
 use crate::store::{self, Doc};
 
+#[path = "keyboard/tests.rs"]
+mod keyboard;
+
 struct Window {
     rt: Runtime<App>,
 }
