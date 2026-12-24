@@ -416,19 +416,6 @@ fn layer(app: &App, t: &Theme, hair: f32, layer: Layer) -> Vec<El> {
     let (y0, y1) = (layer.y(layer.rows.0), layer.y(layer.rows.1));
     let mut out = Vec::new();
 
-    for row in layer.rows.0..layer.rows.1 {
-        out.push(
-            el().absolute(x0, layer.y(row + 1) - hair)
-                .size(x1 - x0, hair)
-                .fill(t.line),
-        );
-    }
-    let mut x = x0;
-    for c in cols.0..cols.1 {
-        x += sheet.width(c);
-        out.push(el().absolute(x - hair, y0).size(hair, y1 - y0).fill(t.line));
-    }
-
     let editing = app.editing.as_ref().map(|e| e.pos);
     let mut texts = Vec::new();
     let mut x = x0;
@@ -451,6 +438,20 @@ fn layer(app: &App, t: &Theme, hair: f32, layer: Layer) -> Vec<El> {
             }
         }
         x += w;
+    }
+    // Over the fills, so a filled cell keeps its lines. A fill reaches over the line before it,
+    // so between two fills the line darkens the one to the right or below.
+    for row in layer.rows.0..layer.rows.1 {
+        out.push(
+            el().absolute(x0, layer.y(row + 1) - hair)
+                .size(x1 - x0, hair)
+                .fill(t.line),
+        );
+    }
+    let mut x = x0;
+    for c in cols.0..cols.1 {
+        x += sheet.width(c);
+        out.push(el().absolute(x - hair, y0).size(hair, y1 - y0).fill(t.line));
     }
     // Long text entered left of the view still runs into it.
     for row in layer.rows.0..layer.rows.1 {

@@ -48,12 +48,12 @@ pub fn tools() -> Vec<Json> {
             text. null leaves a cell as it is and \"\" empties it."
     });
     let named = Tint::ALL.map(Tint::name).join(", ");
-    let tint = |what: &str| {
+    let tint = |what: &str, shades: &str| {
         json!({
             "type": ["string", "null"],
             "description": format!(
-                "{what} color: {named}, which suit light and dark mode, or a fixed one: Black, \
-                 White, or a Tailwind color such as \"Sky 400\"."
+                "{what} color: {named}, which suit light and dark mode.{shades} Black and White \
+                 stay the same in both."
             ),
         })
     };
@@ -124,8 +124,12 @@ pub fn tools() -> Vec<Json> {
                 "bold": {"type": "boolean"},
                 "italic": {"type": "boolean"},
                 "align": {"enum": ["Left", "Center", "Right", null]},
-                "color": tint("Text"),
-                "fill": tint("Background"),
+                "color": tint("Text", ""),
+                "fill": tint(
+                    "Background",
+                    " Each also comes Pale, Medium or Deep, such as \"Deep Blue\"; the plain name \
+                     is the Light shade.",
+                ),
                 "format": {"enum": ["Auto", "Number", "Currency", "Percent", "Date", "Text"]},
                 "decimals": {"type": ["integer", "null"], "minimum": 0, "maximum": 10},
             }),
@@ -530,6 +534,14 @@ fn format(app: &mut App, a: Restyle, tx: &mut Tx) -> Reply {
             "{} is too many cells to format at once.",
             a.range.trim()
         ));
+    }
+    let tailwind = |t: Option<Option<Tint>>| matches!(t, Some(Some(Tint::Tailwind { .. })));
+    if tailwind(a.color) || tailwind(a.fill) {
+        return Err(
+            "Tailwind colors are only kept on cells that already had them. Use one like \
+                    Green or Deep Blue."
+                .into(),
+        );
     }
     if a.decimals.flatten().is_some_and(|d| d > 10) {
         return Err("decimals goes up to 10.".into());

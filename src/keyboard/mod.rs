@@ -160,7 +160,6 @@ impl App {
             }
             "text-color" | "fill-color" => {
                 self.leave(tx);
-                (self.more_colors, self.over_color) = (false, None);
                 self.popover = Some(if id == "fill-color" {
                     Popover::Fill
                 } else {

@@ -18,18 +18,21 @@ use toml_edit::DocumentMut;
 
 use crate::app::{APP_ID, App};
 use crate::engine::Tint;
+use crate::engine::sheet::SHADES;
 use crate::theme::Theme;
 
 const COLORS: &str = ".local/state/omarchy/current/theme/colors.toml";
 /// The least contrast text may have with what is behind it.
 const READABLE: f32 = 4.5;
+/// How much colour each of [`SHADES`] has, against the Light one.
+const SHADED: [f32; SHADES.len()] = [0.45, 1.0, 1.65, 2.3];
 
 /// What the desktop looks like.
 #[derive(Clone, Copy)]
 struct Look {
     theme: Theme,
-    /// The fill and ink for each of [`Tint::ALL`].
-    tints: [(Color, Color); Tint::ALL.len()],
+    /// The fills in each of [`SHADES`] and the ink for each of [`Tint::ALL`].
+    tints: [([Color; SHADES.len()], Color); Tint::ALL.len()],
     /// The roundest a corner gets.
     corner: f32,
 }
@@ -96,8 +99,9 @@ pub fn ink(tint: Tint) -> Option<Color> {
 /// The desktop's fill and ink for a tint, unless it's a fixed colour.
 fn themed(tint: Tint) -> Option<(Color, Color)> {
     let look = LOOK.get().filter(|_| tint.fixed().is_none())?;
-    let place = Tint::ALL.iter().position(|named| *named == tint)?;
-    Some(look.tints[place])
+    let (color, shade) = tint.place()?;
+    let (fills, ink) = look.tints[color as usize];
+    Some((fills[shade as usize], ink))
 }
 
 /// How wide cell text draws in the desktop's font.
@@ -259,16 +263,18 @@ fn from_colors(text: &str) -> Option<Look> {
             Tint::Blue => get("blue"),
             Tint::Purple => get("magenta"),
             Tint::Pink => get("bright_magenta"),
-            // Fixed colours, which no theme changes.
-            Tint::Black | Tint::White | Tint::Shade { .. } => None,
+            // Fixed colours, which no theme changes, and shades, which are made below.
+            Tint::Black | Tint::White | Tint::Tailwind { .. } | Tint::Shade { .. } => None,
         };
         // Some themes paint every name one hue. A cell marked red has to be red, so where the
         // theme's colour is another one Tables keeps its own.
         let color = named
             .filter(|c| tint == Tint::Gray || same_hue(*c, plain))
             .unwrap_or(plain);
-        let fill = blend(bg, color, if tint == Tint::Gray { 0.14 } else { 0.24 });
-        (fill, readable(color, &[bg, fill], fg, READABLE))
+        let fills = shades(bg, fg, color, if tint == Tint::Gray { 0.14 } else { 0.24 });
+        // The tint itself is its Light shade.
+        let fill = fills[tint.place().expect("a palette entry").1 as usize];
+        (fills, readable(color, &[bg, fill], fg, READABLE))
     });
 
     let theme = Theme {
@@ -279,7 +285,8 @@ fn from_colors(text: &str) -> Option<Look> {
         muted: readable(blend(bg, fg, 0.65), &[bg, side], fg, READABLE),
         secondary: fg.alpha(0.75),
         faint: blend(bg, fg, 0.45),
-        line: blend(bg, fg, 0.11),
+        // See-through, as the lines are drawn over the fills.
+        line: fg.alpha(0.11),
         edge: blend(bg, fg, 0.18),
         accent,
         on_accent: if contrast(accent, bg) > contrast(accent, fg) {
@@ -302,6 +309,26 @@ fn from_colors(text: &str) -> Option<Look> {
         theme,
         tints,
         corner: 0.0,
+    })
+}
+
+/// A fill's [`SHADES`], from `bg` towards `color`, with `light` of the way in the Light one.
+/// Deeper ones take more of its colour, but only as much of its lightness as `fg` still reads on.
+fn shades(bg: Color, fg: Color, color: Color, light: f32) -> [Color; SHADES.len()] {
+    let toward = |k: f32| blend(bg, color, light * k);
+    let deep = SHADED[SHADES.len() - 1];
+    // The deepest the text reads on, with Medium halfway to it from Light, so that the two stay
+    // apart when there's little room.
+    let deepest = (0..=16)
+        .map(|step| deep - (deep - 1.0) * step as f32 / 16.0)
+        .find(|&k| contrast(fg, toward(k)) >= READABLE)
+        .unwrap_or(1.0);
+    let lightness = [SHADED[0], 1.0, (1.0 + deepest) / 2.0, deepest];
+    std::array::from_fn(|s| {
+        let [l, ..] = toward(lightness[s]).to_oklab();
+        let [_, a, b, _] = toward(SHADED[s]).to_oklab();
+        let shade = Color::from_oklab_mapped([l, a, b, 1.0]);
+        readable(shade, &[fg], bg, READABLE)
     })
 }
 
@@ -418,8 +445,30 @@ green = "#4fe88f"
                     assert!(got > READABLE - 0.1, "{name}: {} is {got}", tint.name());
                 }
             }
+            for tint in Tint::fills().flatten() {
+                let (got, fill) = (contrast(t.text, t.fill(tint)), tint.fill_name());
+                assert!(got > READABLE - 0.1, "{name}: on {fill} is {got}");
+            }
             assert!(contrast(t.muted, t.bg) > READABLE - 0.1, "{name}: muted");
             assert!(contrast(t.on_accent, t.accent) >= 2.9, "{name}: buttons");
+        }
+    }
+
+    #[test]
+    fn every_shade_of_a_fill_is_the_themes_own() {
+        let t = wear(NIGHT);
+        let own = |shade| plainly(|| crate::theme::theme(true).fill(shade).hex());
+        for color in 0..Tint::ALL.len() as u8 {
+            let shades = (0..SHADES.len() as u8).map(|shade| Tint::shaded(color, shade));
+            let fills: Vec<String> = shades.clone().map(|s| t.fill(s).hex()).collect();
+            let name = Tint::ALL[color as usize].name();
+            for (i, fill) in fills.iter().enumerate() {
+                assert!(!fills[..i].contains(fill), "{name}: {fills:?}");
+            }
+            for shade in shades {
+                assert_ne!(t.fill(shade).hex(), own(shade), "{}", shade.name());
+                assert_eq!(t.ink(shade).hex(), t.ink(Tint::ALL[color as usize]).hex());
+            }
         }
     }
 

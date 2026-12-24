@@ -20,7 +20,8 @@ use super::value::{self, ErrorKind, Format, Value};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub enum Tint {
-    // Palette entries rather than fixed colours, so a table reads well in light and dark.
+    // Palette entries rather than fixed colours, so a table reads well in light and dark. As a
+    // fill, each is the Light one of its shades, which keeps the names tables saved before shades.
     Gray,
     Red,
     Orange,
@@ -30,15 +31,26 @@ pub enum Tint {
     Blue,
     Purple,
     Pink,
-    // Fixed colours, the same in light and dark.
+    /// A fill of one of [`Tint::ALL`] at another of its [`SHADES`]. Never the Light one, which is
+    /// the plain colour.
+    Shade {
+        color: u8,
+        shade: u8,
+    },
+    // Fixed colours, the same in light and dark. Tables saved before the shades can hold these,
+    // but the menus no longer offer them.
     Black,
     White,
     /// A Tailwind colour, by its place in [`HUES`] and [`STEPS`].
-    Shade {
+    Tailwind {
         hue: u8,
         step: u8,
     },
 }
+
+/// The shades a fill comes in, lightest first.
+pub const SHADES: [&str; 4] = ["Pale", "Light", "Medium", "Deep"];
+const LIGHT: u8 = 1;
 
 impl Tint {
     /// The ones that suit both light and dark.
@@ -54,18 +66,55 @@ impl Tint {
         Self::Pink,
     ];
 
-    /// Every Tailwind shade, one step at a time across the hues.
-    pub fn shades() -> impl Iterator<Item = Self> {
-        (0..STEPS.len() as u8)
-            .flat_map(|step| (0..HUES.len() as u8).map(move |hue| Self::Shade { hue, step }))
+    /// One of [`Tint::ALL`], by its place there, at one of [`SHADES`].
+    pub fn shaded(color: u8, shade: u8) -> Self {
+        if shade == LIGHT {
+            Self::ALL[color as usize]
+        } else {
+            Self::Shade { color, shade }
+        }
+    }
+
+    /// The fill menu, a shade at a time across the colours. No fill (`None`) heads the gray
+    /// column, which moves down a shade for it: its grays are the lightest of all.
+    pub fn fills() -> impl Iterator<Item = Option<Self>> {
+        (0..SHADES.len() as u8).flat_map(|shade| {
+            (0..Self::ALL.len() as u8).map(move |color| match (color, shade) {
+                (0, 0) => None,
+                (0, _) => Some(Self::shaded(0, shade - 1)),
+                _ => Some(Self::shaded(color, shade)),
+            })
+        })
+    }
+
+    /// Where a palette entry sits among [`Tint::ALL`] and [`SHADES`].
+    pub fn place(self) -> Option<(u8, u8)> {
+        match self {
+            Self::Shade { color, shade } => Some((color, shade)),
+            t => Self::ALL
+                .iter()
+                .position(|&c| c == t)
+                .map(|i| (i as u8, LIGHT)),
+        }
     }
 
     pub fn name(self) -> String {
         match self {
-            Self::Shade { hue, step } => {
+            Self::Shade { color, shade } => {
+                format!("{} {:?}", SHADES[shade as usize], Self::ALL[color as usize])
+            }
+            Self::Tailwind { hue, step } => {
                 format!("{} {}", HUES[hue as usize].0, STEPS[step as usize])
             }
             named => format!("{named:?}"),
+        }
+    }
+
+    /// The name a fill goes by in the menu, which gives the Light shade too.
+    pub fn fill_name(self) -> String {
+        match self.place() {
+            Some((_, LIGHT)) => format!("Light {self:?}"),
+            _ => self.name(),
         }
     }
 
@@ -74,7 +123,7 @@ impl Tint {
         match self {
             Self::Black => Some(0x00_0000),
             Self::White => Some(0xFF_FFFF),
-            Self::Shade { hue, step } => Some(HUES[hue as usize].1[step as usize]),
+            Self::Tailwind { hue, step } => Some(HUES[hue as usize].1[step as usize]),
             _ => None,
         }
     }
@@ -89,18 +138,34 @@ impl From<Tint> for String {
 impl TryFrom<String> for Tint {
     type Error = String;
 
-    /// Reads a name, or a Tailwind class's ending such as `sky-400`.
+    /// Reads a name such as `Green` or `Deep Green`, or a Tailwind class's ending such as
+    /// `sky-400`.
     fn try_from(s: String) -> Result<Self, String> {
         let place = |i: Option<usize>| i.map(|i| i as u8);
-        let found = if let Some((hue, step)) = s.split_once([' ', '-']) {
-            let hue = place(HUES.iter().position(|h| h.0.eq_ignore_ascii_case(hue)));
-            let step = place(STEPS.iter().position(|n| step.parse() == Ok(*n)));
-            hue.zip(step).map(|(hue, step)| Self::Shade { hue, step })
+        let color = |s: &str| {
+            place(
+                Self::ALL
+                    .iter()
+                    .position(|c| c.name().eq_ignore_ascii_case(s)),
+            )
+        };
+        let found = if let Some((first, second)) = s.split_once([' ', '-']) {
+            let shade = place(SHADES.iter().position(|n| n.eq_ignore_ascii_case(first)));
+            let tailwind = || {
+                let hue = place(HUES.iter().position(|h| h.0.eq_ignore_ascii_case(first)));
+                let step = place(STEPS.iter().position(|n| second.parse() == Ok(*n)));
+                hue.zip(step)
+                    .map(|(hue, step)| Self::Tailwind { hue, step })
+            };
+            (shade
+                .zip(color(second))
+                .map(|(shade, color)| Self::shaded(color, shade)))
+            .or_else(tailwind)
         } else {
             (Self::ALL.into_iter().chain([Self::Black, Self::White]))
                 .find(|t| t.name().eq_ignore_ascii_case(&s))
         };
-        found.ok_or_else(|| format!("{s:?} isn’t a color. Use one like Green or Sky 400."))
+        found.ok_or_else(|| format!("{s:?} isn’t a color. Use one like Green or Deep Blue."))
     }
 }
 

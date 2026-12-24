@@ -8,7 +8,7 @@ use rune::time::{SystemTime, UNIX_EPOCH};
 use rune::{LocalTime, PopupMenuRequest, TextEdit, Tx};
 
 use crate::edit::Editing;
-use crate::engine::{Calc, Cell, Pos, Rect, Sheet, Tint, date};
+use crate::engine::{Calc, Cell, Pos, Rect, Sheet, date};
 use crate::grid::{self, Band};
 use crate::samples;
 use crate::store::{self, Deleted, Doc, Selection};
@@ -68,10 +68,6 @@ pub struct App {
     pub sidebar: bool,
     pub popover: Option<Popover>,
     pub keyboard: crate::keyboard::Keyboard,
-    /// Whether the colour popover also shows Tailwind's colours.
-    pub more_colors: bool,
-    /// The one of those under the pointer.
-    pub over_color: Option<Tint>,
     /// A context menu on platforms without native ones.
     pub menu: Option<PopupMenuRequest>,
     pub swipe: Swipe,
@@ -147,8 +143,6 @@ impl App {
             sidebar: true,
             popover: None,
             keyboard: crate::keyboard::Keyboard::load(&prefs),
-            more_colors: false,
-            over_color: None,
             menu: None,
             swipe: Swipe::default(),
             deleted,

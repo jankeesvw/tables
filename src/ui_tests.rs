@@ -328,24 +328,38 @@ fn a_menu_command_and_a_colour_apply_to_the_whole_selection() {
 }
 
 #[test]
-fn hovering_more_offers_tailwind_colours_that_save_by_name() {
+fn fills_come_in_shades_and_older_tailwind_fills_still_draw() {
     let mut w = Window::blank();
-    w.keys("Sky\n");
+    w.keys("Sky\nSea\n");
     w.click_cell("A1");
     w.click("fill-color");
     assert!(w.rt.find("tint-Sky 400").is_none());
-    let (x, y) = w.rt.find("more-colors").unwrap();
-    w.rt.pointer_move(x, y);
-    w.frames(2);
-    w.click("tint-Sky 400");
+    w.click("tint-Deep Blue");
     assert_eq!(w.rt.state.popover, None);
-    let fill = w.rt.state.sheet().style(pos("A1")).fill.unwrap();
-    assert_eq!(fill.fixed(), Some(0x00BCFF));
+    // The Light shade keeps the name tables saved before shades, so older versions still read it.
+    w.click_cell("A2");
+    w.click("fill-color");
+    // No fill heads the gray column, which gives up its deepest gray for it.
+    assert!(w.rt.find("tint-Deep Gray").is_none());
+    w.click("tint-Pale Gray");
+    assert_eq!(
+        w.rt.state.sheet().style(pos("A2")).fill.unwrap().name(),
+        "Pale Gray"
+    );
+    w.click("fill-color");
+    w.click("tint-No Fill");
+    assert_eq!(w.rt.state.sheet().style(pos("A2")).fill, None);
+    w.click("fill-color");
+    w.click("tint-Blue");
 
     let saved = store::Saved::of(w.rt.state.doc()).json();
-    assert!(saved.contains(r#""fill":"Sky 400""#), "{saved}");
-    let back = store::Saved::parse(&saved).unwrap().sheet();
-    assert_eq!(back.style(pos("A1")).fill, Some(fill));
+    assert!(saved.contains(r#""fill":"Deep Blue""#), "{saved}");
+    assert!(saved.contains(r#""fill":"Blue""#), "{saved}");
+    let older = saved.replace(r#""fill":"Deep Blue""#, r#""fill":"Sky 400""#);
+    let back = store::Saved::parse(&older).unwrap().sheet();
+    let fill = back.style(pos("A1")).fill.unwrap();
+    assert_eq!(fill.fixed(), Some(0x00BCFF));
+    assert_eq!(String::from(fill), "Sky 400");
 }
 
 #[test]
@@ -449,7 +463,10 @@ fn clicking_the_name_selects_it_and_a_second_click_places_the_caret() {
     w.click("title");
     w.keys("s\n");
     let title = &w.rt.state.doc().title;
-    assert_eq!((title.len(), title.replacen('s', "", 1).as_str()), (5, "Trip"));
+    assert_eq!(
+        (title.len(), title.replacen('s', "", 1).as_str()),
+        (5, "Trip")
+    );
 }
 
 #[test]
@@ -461,10 +478,16 @@ fn a_long_name_gives_way_to_the_tools_in_the_narrowest_window() {
     w.frames(3);
     let rect = |key: &str| {
         let els = w.rt.elements();
-        els.into_iter().find(|e| e.key.as_deref() == Some(key)).unwrap().rect
+        els.into_iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap()
+            .rect
     };
     let (name, format) = (rect("title"), rect("format"));
-    assert!(name[0] + name[2] < format[0], "{name:?} runs under {format:?}");
+    assert!(
+        name[0] + name[2] < format[0],
+        "{name:?} runs under {format:?}"
+    );
 }
 
 #[test]

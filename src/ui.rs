@@ -2,15 +2,14 @@
 //! over them.
 
 use rune::{
-    Align, Color, Cx, El, Icon, LocalTime, PointerPress, PopupItem, PopupMenu, ScrollSpec, Side,
-    Spring, Tx, col, el, icon, row, text, text_input,
+    Align, Color, Cx, El, Icon, LocalTime, PointerPress, PopupItem, PopupMenu, ScrollSpec, Shadow,
+    Side, Spring, Tx, col, el, icon, row, text, text_input,
 };
 use rune_kit::{Kit, Menu, MenuMetrics, ScrollBar};
 
 use crate::actions;
 use crate::app::{App, Popover, now_ms, now_serial};
 use crate::edit::Place;
-use crate::engine::tailwind::HUES;
 use crate::engine::{Calc, Cell, Format, HAlign, Pos, Tint, Value, date, value};
 use crate::grid;
 use crate::keyboard;
@@ -83,9 +82,6 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
             Popover::Agents => agents(app, &t, hair),
             Popover::TextColor | Popover::Fill => palette(app, &t, p),
         });
-        if app.more_colors && matches!(p, Popover::TextColor | Popover::Fill) {
-            root = root.child(tailwind(app, &t, p));
-        }
     }
     root = root.children(keyboard::panels::view(app, &t, cx.window_size().1));
     if let Some(req) = &app.menu {
@@ -772,7 +768,11 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
     // A field fit to its text leaves no room for the caret after the last letter and scrolls
     // the name aside to make some, so a hidden copy of the name, or of the placeholder when
     // it's empty, one caret wider, sets the width instead.
-    let shown_title = if app.title.text.is_empty() { "Untitled" } else { app.title.text.as_str() };
+    let shown_title = if app.title.text.is_empty() {
+        "Untitled"
+    } else {
+        app.title.text.as_str()
+    };
     let title_width = text(shown_title)
         .font(font(15.0, 600.0))
         .truncate()
@@ -789,7 +789,11 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
         text(shown_title)
             .font(font(15.0, 600.0))
             .truncate()
-            .color(if app.title.text.is_empty() { t.faint } else { t.text })
+            .color(if app.title.text.is_empty() {
+                t.faint
+            } else {
+                t.text
+            })
             .align_y(Align::Center)
             .absolute(0.0, 0.0)
             .w_full()
@@ -798,42 +802,50 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
             .inert()
             .a11y_hidden()
     });
-    left = left.child(col().shrink().min_w(0.0).max_w(320.0).child(title_width).child(
-        text_input(&app.title, font(15.0, 600.0))
-            .key("title")
-            .label("Table name")
-            .placeholder("Untitled", ink(t.faint))
-            .single_line()
-            .color(ink(t.text))
-            .caret(t.accent, t.accent.alpha(0.25))
-            .align_y(Align::Center)
-            .no_focus_ring()
-            .h(28.0)
-            .px(6.0)
-            .radius(6.0)
-            .hover(t.hover)
-            .w_full()
-            // The click that starts a rename selects the whole name, as in Finder and Pages, so
-            // typing replaces it; once editing, clicks place the caret.
-            .select_all_on_focus(true)
-            .on_input_press(|s: &mut App, _, tx| {
-                if s.title.focused {
-                    return false;
-                }
-                tx.focus("title", false);
-                true
-            })
-            .on_edit(|s: &mut App| &mut s.title)
-            .on_submit(|s: &mut App, tx| {
-                s.rename(tx);
-                tx.blur();
-            })
-            .on_focus_change(|s: &mut App, on, tx| {
-                if !on {
-                    s.rename(tx);
-                }
-            }),
-    ).children(cut_title));
+    left = left.child(
+        col()
+            .shrink()
+            .min_w(0.0)
+            .max_w(320.0)
+            .child(title_width)
+            .child(
+                text_input(&app.title, font(15.0, 600.0))
+                    .key("title")
+                    .label("Table name")
+                    .placeholder("Untitled", ink(t.faint))
+                    .single_line()
+                    .color(ink(t.text))
+                    .caret(t.accent, t.accent.alpha(0.25))
+                    .align_y(Align::Center)
+                    .no_focus_ring()
+                    .h(28.0)
+                    .px(6.0)
+                    .radius(6.0)
+                    .hover(t.hover)
+                    .w_full()
+                    // The click that starts a rename selects the whole name, as in Finder and Pages, so
+                    // typing replaces it; once editing, clicks place the caret.
+                    .select_all_on_focus(true)
+                    .on_input_press(|s: &mut App, _, tx| {
+                        if s.title.focused {
+                            return false;
+                        }
+                        tx.focus("title", false);
+                        true
+                    })
+                    .on_edit(|s: &mut App| &mut s.title)
+                    .on_submit(|s: &mut App, tx| {
+                        s.rename(tx);
+                        tx.blur();
+                    })
+                    .on_focus_change(|s: &mut App, on, tx| {
+                        if !on {
+                            s.rename(tx);
+                        }
+                    }),
+            )
+            .children(cut_title),
+    );
 
     let format_name = match app.shown_format() {
         Format::Auto => "Automatic",
@@ -864,7 +876,6 @@ fn toolbar(app: &App, t: &Theme, lights: f32) -> El {
             )
             .on_press(move |s: &mut App| {
                 s.popover = (s.popover != Some(p)).then_some(p);
-                (s.more_colors, s.over_color) = (false, None);
             })
     };
     let gap = || el().w(10.0);
@@ -1272,140 +1283,103 @@ fn chosen(app: &App, p: Popover) -> Option<Tint> {
 }
 
 fn palette(app: &App, t: &Theme, p: Popover) -> El {
-    let fill = p == Popover::Fill;
+    let panel = panel(t)
+        .key("palette")
+        .on_escape(|s: &mut App, _| s.popover = None);
+    if p == Popover::Fill {
+        return panel
+            .label("Fill Color")
+            .anchored("fill-color", Side::Bottom, Align::Center, 8.0)
+            .instant_changes()
+            .child(fills(app, t));
+    }
+    // One row: the default text colour first, then each colour, all as solid dots.
     let now = chosen(app, p);
     let dot = |tint: Option<Tint>| {
-        let (name, face, ink) = match tint {
-            None => {
-                let name = if fill { "No Fill" } else { "Default" };
-                (name.to_string(), t.bg, t.text)
-            }
-            Some(c) => (c.name(), if fill { t.fill(c) } else { t.bg }, t.ink(c)),
-        };
-        let mark = match (now == tint, fill) {
-            (true, true) => icon(&icons::CHECK, 14.0).color(ink),
-            (false, true) if tint.is_none() => icon(&icons::CLOSE, 14.0).color(t.faint),
-            (_, true) => el(),
-            (_, false) => text("A").font(font(14.0, 600.0)).color(ink),
-        };
-        let ring = if now == tint {
-            t.accent
-        } else {
-            ink.alpha(0.18)
-        };
-        el().key(format!("tint-{name}"))
+        let (name, ink) = tint.map_or(("Default".into(), t.text), |c| (c.name(), t.ink(c)));
+        let e = el()
+            .key(format!("tint-{name}"))
             .role("button")
-            .label(name.clone())
-            .help(name)
+            .label(name)
             .checked(now == tint)
             .focusable(true)
-            .size(28.0, 28.0)
+            .size(SWATCH, SWATCH)
             .center()
-            .radius(14.0)
-            .fill(face)
-            .border(if now == tint { 2.0 } else { 1.0 }, ring)
+            .radius(SWATCH / 2.0)
+            .fill(ink)
             .press_scale(0.92)
-            .child(mark)
-            .on_press(move |s: &mut App, tx: &mut Tx| s.tint(fill, tint, tx))
-    };
-    let all: Vec<Option<Tint>> = std::iter::once(None).chain(Tint::ALL.map(Some)).collect();
-    let rows = all
-        .chunks(5)
-        .map(|r| row().gap(8.0).children(r.iter().map(|c| dot(*c))));
-    let more = row()
-        .key("more-colors")
-        .role("button")
-        .label("More Colors")
-        .focusable(true)
-        .w_full()
-        .h(26.0)
-        .pl(8.0)
-        .pr(5.0)
-        .items_center()
-        .radius(6.0)
-        .hover(t.hover)
-        .child(text("More").font(font(13.0, 400.0)).color(t.text).grow(1.0))
-        .child(icon(&icons::CHEVRON, 14.0).color(t.muted))
-        .on_hover_change(|s: &mut App, over, _| s.more_colors |= over)
-        .on_press(|s: &mut App| s.more_colors = true);
-    let more = if app.more_colors {
-        more.fill(t.hover)
-    } else {
-        more
-    };
-    panel(t)
-        .key("palette")
-        .label(if fill { "Fill Color" } else { "Text Color" })
-        .anchored(
-            if fill { "fill-color" } else { "text-color" },
-            Side::Bottom,
-            Align::Center,
-            8.0,
-        )
-        .on_escape(|s: &mut App, _| s.popover = None)
-        .child(col().padding(12.0).gap(8.0).children(rows).child(more))
-}
-
-/// Every Tailwind colour: a column for each hue, light to dark, named as the pointer moves.
-fn tailwind(app: &App, t: &Theme, p: Popover) -> El {
-    const SIZE: f32 = 16.0;
-    let now = chosen(app, p);
-    let square = |tint: Tint| {
-        let on = now == Some(tint) || app.over_color == Some(tint);
-        let e = el()
-            .key(format!("tint-{}", tint.name()))
-            .role("button")
-            .label(tint.name())
-            .checked(now == Some(tint))
-            .size(SIZE, SIZE)
-            .fill(t.fill(tint))
-            .on_hover_change(move |s: &mut App, over, _| {
-                if over {
-                    s.over_color = Some(tint);
-                } else if s.over_color == Some(tint) {
-                    s.over_color = None;
-                }
-            })
-            .on_press(move |s: &mut App, tx: &mut Tx| s.tint(p == Popover::Fill, Some(tint), tx));
-        if on {
-            e.border(2.0, t.text_on(Some(tint)))
+            .on_press(move |s: &mut App, tx: &mut Tx| s.tint(false, tint, tx));
+        // Text colours are dark in light mode and light in dark, so the background stands out.
+        if now == tint {
+            chosen_ring(e, t, t.bg)
         } else {
-            e
+            e.child(el())
         }
     };
-    let shades: Vec<Tint> = Tint::shades().collect();
-    let rows = shades
-        .chunks(HUES.len())
-        .map(|r| row().children(r.iter().map(|c| square(*c))));
-    let named = app.over_color.or(now.filter(|c| c.fixed().is_some()));
-    let name = named.map_or_else(|| "Tailwind Colors".into(), Tint::name);
-    let plain = |tint| square(tint).radius(4.0).border(1.0, t.faint);
-    panel(t)
-        .key("tailwind")
-        .label("Tailwind Colors")
-        .anchored("palette", Side::Bottom, Align::Center, 6.0)
-        .on_escape(|s: &mut App, _| s.popover = None)
-        .instant_changes()
+    let all: Vec<Option<Tint>> = std::iter::once(None).chain(Tint::ALL.map(Some)).collect();
+    panel
+        .label("Text Color")
+        .anchored("text-color", Side::Bottom, Align::Center, 8.0)
         .child(
-            col()
+            row()
                 .padding(12.0)
-                .gap(8.0)
-                .child(
-                    row()
-                        .w_full()
-                        .h(SIZE)
-                        .gap(6.0)
-                        .items_center()
-                        .child(
-                            text(name)
-                                .key("color-name")
-                                .font(font(12.0, 500.0))
-                                .color(if named.is_some() { t.text } else { t.muted })
-                                .grow(1.0),
-                        )
-                        .child(plain(Tint::White))
-                        .child(plain(Tint::Black)),
-                )
-                .child(col().children(rows)),
+                .gap(6.0)
+                .children(all.into_iter().map(dot)),
         )
+}
+
+const SWATCH: f32 = 22.0;
+
+/// Marks the chosen swatch with a ring that stands off it on the panel, so it shows on any colour.
+fn chosen_ring(e: El, t: &Theme, check: Color) -> El {
+    e.box_shadow(Shadow {
+        spread: 4.0,
+        color: t.accent,
+        ..Shadow::default()
+    })
+    .box_shadow(Shadow {
+        spread: 2.0,
+        color: t.panel,
+        ..Shadow::default()
+    })
+    .child(icon(&icons::CHECK, 12.0).color(check))
+}
+
+/// Every fill: a column for each colour, pale to deep.
+fn fills(app: &App, t: &Theme) -> El {
+    let now = app.style().fill;
+    let dot = |tint: Option<Tint>| {
+        let on = now == tint;
+        let (name, face, edge) = match tint {
+            // An empty cell, drawn as one.
+            None => ("No Fill".to_string(), t.bg, t.text.alpha(0.18)),
+            Some(c) => (c.fill_name(), t.fill(c), t.ink(c).alpha(0.18)),
+        };
+        let e = el()
+            .key(format!(
+                "tint-{}",
+                tint.map_or("No Fill".into(), Tint::name)
+            ))
+            .role("button")
+            .label(name)
+            .checked(on)
+            .focusable(true)
+            .size(SWATCH, SWATCH)
+            .center()
+            .radius(SWATCH / 2.0)
+            .fill(face)
+            .border(1.0, edge)
+            .press_scale(0.92)
+            .on_press(move |s: &mut App, tx: &mut Tx| s.tint(true, tint, tx));
+        if on {
+            chosen_ring(e, t, t.text)
+        } else {
+            e.child(el())
+        }
+    };
+    let all: Vec<Option<Tint>> = Tint::fills().collect();
+    let rows = all
+        .chunks(Tint::ALL.len())
+        .map(|r| row().gap(6.0).children(r.iter().map(|c| dot(*c))));
+    col().padding(12.0).gap(6.0).children(rows)
 }

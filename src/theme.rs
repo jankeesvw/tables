@@ -18,7 +18,7 @@ pub struct Theme {
     /// `muted` on the sidebar, made of translucent text so a selected row's colour shows through.
     pub secondary: Color,
     pub faint: Color,
-    /// Lines between cells.
+    /// Lines between cells. See-through, so they also show on a cell's fill.
     pub line: Color,
     /// Lines between parts of the window.
     pub edge: Color,
@@ -48,7 +48,7 @@ pub fn theme(dark: bool) -> Theme {
             muted: c(0xA1A1A8),
             secondary: Color::srgba(0xF2F2F59A),
             faint: c(0x75757C),
-            line: c(0x2D2D30),
+            line: Color::srgba(0xF5F5FF14),
             edge: c(0x37373A),
             accent: c(0x34C15A),
             on_accent: c(0x06270F),
@@ -69,7 +69,7 @@ pub fn theme(dark: bool) -> Theme {
             muted: c(0x6E6E73),
             secondary: Color::srgba(0x1D1D1F9F),
             faint: c(0x98989D),
-            line: c(0xEBEBEE),
+            line: Color::srgba(0x00002614),
             edge: c(0xE1E1E5),
             accent: c(0x1F9D4D),
             on_accent: c(0xFFFFFF),
@@ -92,27 +92,36 @@ impl Theme {
         if let Some(rgb) = t.fixed() {
             return Color::srgb(rgb);
         }
-        Color::srgb(match (t, self.dark) {
-            (Tint::Gray, false) => 0xF1F1F4,
-            (Tint::Red, false) => 0xFFE3E0,
-            (Tint::Orange, false) => 0xFFEAD5,
-            (Tint::Yellow, false) => 0xFFF4C7,
-            (Tint::Green, false) => 0xDCF5E1,
-            (Tint::Teal, false) => 0xD8F2F2,
-            (Tint::Blue, false) => 0xDFECFF,
-            (Tint::Purple, false) => 0xECE5FD,
-            (Tint::Pink, false) => 0xFFE4EF,
-            (Tint::Gray, true) => 0x303034,
-            (Tint::Red, true) => 0x532A28,
-            (Tint::Orange, true) => 0x523620,
-            (Tint::Yellow, true) => 0x4B4119,
-            (Tint::Green, true) => 0x1F4429,
-            (Tint::Teal, true) => 0x1C4345,
-            (Tint::Blue, true) => 0x22395C,
-            (Tint::Purple, true) => 0x3D3159,
-            (Tint::Pink, true) => 0x512B3D,
-            (Tint::Black | Tint::White | Tint::Shade { .. }, _) => unreachable!("fixed"),
-        })
+        // Each of `Tint::ALL`, pale to deep. A shade has one lightness across colours, so
+        // default text reads on every one, except that yellow sits a little lighter: a yellow
+        // as dark as the others turns mustard.
+        #[rustfmt::skip]
+        const LIGHT: [[u32; 4]; 9] = [
+            [0xF6F6F8, 0xE6E6EA, 0xCDCDD6, 0xB0B0BD], // Gray
+            [0xFEF4F3, 0xFFDDDB, 0xFFB9B6, 0xFF8987], // Red
+            [0xFEF7F2, 0xFFE1D0, 0xFFC09A, 0xFF934A], // Orange
+            [0xFFF9E2, 0xFFECB3, 0xFFD86C, 0xF8C20D], // Yellow
+            [0xEFFAF1, 0xD0F0D5, 0x9FE0AC, 0x5FCC7C], // Green
+            [0xECFAFA, 0xC5F0EF, 0x84E0DF, 0x07CACA], // Teal
+            [0xF2F7FE, 0xD7E8FE, 0xADD1FE, 0x7AB4FE], // Blue
+            [0xF8F5FF, 0xE9E1FF, 0xD4C2FF, 0xBC9CFF], // Purple
+            [0xFFF3F8, 0xFFDBEA, 0xFFB4D7, 0xFB83BF], // Pink
+        ];
+        #[rustfmt::skip]
+        const DARK: [[u32; 4]; 9] = [
+            [0x202021, 0x323235, 0x48484E, 0x61616A], // Gray
+            [0x271E1D, 0x472928, 0x6D3635, 0x984343], // Red
+            [0x261F1A, 0x452C1D, 0x6A3B1D, 0x934C17], // Orange
+            [0x29210D, 0x443203, 0x614700, 0x825E00], // Yellow
+            [0x1C221D, 0x233927, 0x285433, 0x2A733F], // Green
+            [0x1A2222, 0x193939, 0x065454, 0x047070], // Teal
+            [0x1C2128, 0x233449, 0x2A4A73, 0x3063A1], // Blue
+            [0x211F27, 0x362E47, 0x4E3F6E, 0x6A519A], // Purple
+            [0x261E21, 0x442936, 0x68364F, 0x90436B], // Pink
+        ];
+        let (color, shade) = t.place().expect("a palette entry");
+        let shades = if self.dark { &DARK } else { &LIGHT };
+        Color::srgb(shades[color as usize][shade as usize])
     }
 
     /// Text of no chosen colour, on a cell's fill. A fixed fill can be dark in light mode or the
@@ -161,7 +170,8 @@ impl Theme {
             (Tint::Blue, true) => 0x6CAEFF,
             (Tint::Purple, true) => 0xC79BFF,
             (Tint::Pink, true) => 0xFF86B5,
-            (Tint::Black | Tint::White | Tint::Shade { .. }, _) => unreachable!("fixed"),
+            (Tint::Shade { color, .. }, _) => return self.ink(Tint::ALL[color as usize]),
+            (Tint::Black | Tint::White | Tint::Tailwind { .. }, _) => unreachable!("fixed"),
         })
     }
 
