@@ -257,6 +257,57 @@ fn rows_from_another_app_paste_as_cells() {
 }
 
 #[test]
+fn an_opened_csv_file_becomes_a_new_table() {
+    let mut w = Window::open();
+    let tables = w.rt.state.docs.len();
+    let path = std::env::temp_dir().join(format!("Trip {}.CSV", std::process::id()));
+    std::fs::write(&path, "Item,Cost\n\"Hotel, two nights\",$310\n").unwrap();
+    w.rt.update(|app, tx| app.import_file(&path, tx));
+    std::fs::remove_file(&path).unwrap();
+    w.frames(2);
+    assert_eq!(w.rt.state.docs.len(), tables + 1);
+    assert_eq!(
+        Some(w.rt.state.doc().title.as_str()),
+        path.file_stem().unwrap().to_str()
+    );
+    assert_eq!(
+        (w.input("B1"), w.input("A2"), w.shown("B2").as_str()),
+        ("Cost", "Hotel, two nights", "$310.00")
+    );
+}
+
+#[test]
+fn opening_a_csv_file_again_goes_back_to_its_table() {
+    let mut w = Window::open();
+    let path = std::env::temp_dir().join(format!("Again {}.csv", std::process::id()));
+    let open = |w: &mut Window| {
+        w.rt.update(|app, tx| app.open_file(&path, tx));
+        w.frames(2);
+        (w.rt.state.doc().id.clone(), w.rt.state.docs.len())
+    };
+    std::fs::write(&path, "Item,Cost\nTrain,$84\n").unwrap();
+    let (first, count) = open(&mut w);
+    w.click_cell("A2");
+    w.keys("Bus\n");
+    w.click("table-budget");
+    assert_eq!(open(&mut w), (first.clone(), count));
+    assert_eq!(w.input("A2"), "Bus");
+
+    // A file that has changed is a new table, and the edits to the old one stay.
+    std::fs::write(&path, "Item,Cost\nTrain,$99\n").unwrap();
+    let (second, more) = open(&mut w);
+    assert_eq!((w.input("A2"), w.input("B2")), ("Train", "$99"));
+    assert!(second != first && more == count + 1);
+    assert_eq!(open(&mut w), (second.clone(), more));
+
+    // So is one whose table was deleted.
+    w.rt.update(|app, tx| app.delete_doc(&second, tx));
+    let (third, _) = open(&mut w);
+    assert!(third != second && third != first);
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
 fn dragging_the_fill_handle_continues_a_series() {
     let mut w = Window::blank();
     w.keys("10\n20\n");

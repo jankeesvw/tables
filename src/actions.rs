@@ -9,6 +9,8 @@ use crate::engine::{
 };
 use crate::grid;
 use crate::store::Selection;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{store, sync::fnv};
 
 impl App {
     pub fn select(&mut self, active: Pos, far: Pos) {
@@ -502,28 +504,65 @@ impl App {
             ..Default::default()
         };
         tx.open_file(options, |s: &mut Self, picked, tx| {
-            let Ok(Some(path)) = picked else { return };
-            let Ok(text) = std::fs::read(&path) else {
-                return;
-            };
-            let text = String::from_utf8_lossy(&text);
-            let sep = if path.extension().is_some_and(|e| e == "csv") {
-                ','
-            } else {
-                '\t'
-            };
-            let mut sheet = crate::engine::Sheet::default();
-            for (r, row) in delimited::read(&text, sep).iter().enumerate() {
-                for (c, input) in row.iter().enumerate().filter(|(_, i)| !i.is_empty()) {
-                    sheet.enter(Pos::new(c as u32, r as u32), input);
-                }
+            if let Ok(Some(path)) = picked {
+                s.import_file(&path, tx);
             }
-            sheet.header = true;
-            let title = path
-                .file_stem()
-                .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-            s.new_doc(&title, sheet, tx);
         });
+    }
+
+    /// Shows the table already made from a file, or makes one if there is none or the file has
+    /// changed since.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn open_file(&mut self, path: &std::path::Path, tx: &mut Tx) {
+        let made = store::load_imports(&self.prefs).remove(&*path.to_string_lossy());
+        if let Some((id, hash)) = made
+            && self.docs.iter().any(|d| d.id == id)
+            && std::fs::read(path).is_ok_and(|bytes| fnv(&bytes) == hash)
+        {
+            self.search.clear();
+            self.showing_deleted = false;
+            self.select_doc(&id, tx);
+        } else {
+            self.import_file(path, tx);
+        }
+    }
+
+    /// Makes a new table from a CSV or tab-separated file.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn import_file(&mut self, path: &std::path::Path, tx: &mut Tx) {
+        let Ok(bytes) = std::fs::read(path) else {
+            return;
+        };
+        let text = String::from_utf8_lossy(&bytes);
+        let sep = if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("csv"))
+        {
+            ','
+        } else {
+            '\t'
+        };
+        let mut sheet = crate::engine::Sheet::default();
+        for (r, row) in delimited::read(&text, sep).iter().enumerate() {
+            for (c, input) in row.iter().enumerate().filter(|(_, i)| !i.is_empty()) {
+                sheet.enter(Pos::new(c as u32, r as u32), input);
+            }
+        }
+        sheet.header = true;
+        let title = path
+            .file_stem()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        self.new_doc(&title, sheet, tx);
+
+        let mut imports = store::load_imports(&self.prefs);
+        let deleted = self.deleted.iter().map(|d| &d.doc);
+        let kept: Vec<&str> = (self.docs.iter().chain(deleted))
+            .map(|d| d.id.as_str())
+            .collect();
+        imports.retain(|_, (id, _)| kept.contains(&id.as_str()));
+        let made = (self.doc().id.clone(), fnv(&bytes));
+        imports.insert(path.to_string_lossy().into_owned(), made);
+        store::save_imports(&mut self.prefs, &imports);
     }
 
     #[cfg(not(target_arch = "wasm32"))]

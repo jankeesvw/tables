@@ -22,9 +22,10 @@ Type=Application
 Name=Tables
 Comment=A minimal spreadsheet
 Comment[nl]=Een eenvoudige spreadsheet
-Exec=${files[0]}
+Exec=${files[0]} %U
 Icon=app.tables
 Categories=Office;Spreadsheet;
+MimeType=text/csv;text/tab-separated-values;
 StartupWMClass=app.tables
 DESKTOP
 install -Dm644 assets/icon.png "${files[2]}"

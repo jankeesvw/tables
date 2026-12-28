@@ -46,6 +46,11 @@ thread_local! {
 
 /// The app in the desktop's look. Off Omarchy it is as it is elsewhere.
 pub fn build() -> rune::App<App> {
+    // One Tables at a time, as on a Mac: a file opened with it while it runs goes to the window
+    // that is open, where a second Tables would keep a list of tables of its own.
+    if !rune::single_instance(APP_ID) {
+        std::process::exit(0);
+    }
     let mut spec = crate::spec(|| {
         LOOK.set(look());
         App::launch()

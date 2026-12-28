@@ -175,6 +175,26 @@ pub fn save_link(prefs: &mut Prefs, dir: Option<&Path>, synced: &Synced) {
     prefs.set(FOLDER, &dir.to_string_lossy().into_owned()).ok();
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+const IMPORTS: &str = "imports";
+
+/// The table last made from each file, by path, with a hash of what the file held. Paths differ
+/// between Macs, so this stays out of the tables themselves.
+#[cfg(not(target_arch = "wasm32"))]
+pub type Imports = BTreeMap<String, (String, u64)>;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn load_imports(prefs: &Prefs) -> Imports {
+    let imports = prefs.get::<String>(IMPORTS);
+    (imports.and_then(|s| serde_json::from_str(&s).ok())).unwrap_or_default()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn save_imports(prefs: &mut Prefs, imports: &Imports) {
+    let imports = serde_json::to_string(imports).unwrap_or_default();
+    prefs.set(IMPORTS, &imports).ok();
+}
+
 pub fn save_ids(prefs: &mut Prefs, docs: &[Doc]) -> bool {
     let ids: Vec<&str> = docs.iter().map(|d| d.id.as_str()).collect();
     prefs.set(IDS, &ids.join(" ")).is_ok()
